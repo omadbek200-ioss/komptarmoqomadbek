@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Network Report</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; color: #0f172a; }
+    h1 { margin: 0 0 8px; }
+    .meta { margin-bottom: 14px; color: #334155; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #cbd5e1; padding: 8px; font-size: 13px; text-align: left; }
+    th { background: #f1f5f9; }
+  </style>
+</head>
+<body>
+  <h1>Local Network Scan Report</h1>
+  <p class="meta">
+    Network: {{ scan.networks }} |
+    Devices: {{ scan.total_count }} |
+    New: {{ scan.new_count }} |
+    Lost: {{ scan.lost_count }} |
+    Avg latency: {{ scan.avg_latency_ms if scan.avg_latency_ms is not none else "-" }} ms
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th>#</th><th>IP</th><th>MAC</th><th>Alias</th><th>Hostname</th><th>Vendor</th><th>Type</th><th>Risk</th><th>Status</th><th>Ports</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for d in devices %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td>{{ d.ip }}</td>
+        <td>{{ d.mac }}</td>
+        <td>{{ d.alias or "-" }}</td>
+        <td>{{ d.hostname or "-" }}</td>
+        <td>{{ d.vendor or "-" }}</td>
+        <td>{{ d.device_type or "-" }}</td>
+        <td>{{ d.risk_score }}</td>
+        <td>{{ d.status_label }}</td>
+        <td>{{ d.ports|join(", ") if d.ports else "-" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

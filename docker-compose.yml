@@ -1,0 +1,16 @@
+services:
+  lan-scanner:
+    build: .
+    ports:
+      - "5050:5000"
+    environment:
+      - PORT=5000
+      - SECRET_KEY=change-this-in-prod
+      - ADMIN_USERNAME=admin
+      - ADMIN_PASSWORD=admin123
+      - XDG_CACHE_HOME=/app/.cache
+    volumes:
+      - ./data:/app/data
+      - ./.cache:/app/.cache
+    network_mode: host
+    restart: unless-stopped

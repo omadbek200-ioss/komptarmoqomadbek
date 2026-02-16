@@ -1,0 +1,881 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LAN Security Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="bg-blobs" aria-hidden="true">
+    <span class="blob blob-a"></span>
+    <span class="blob blob-b"></span>
+  </div>
+
+  <main class="container">
+    <header class="hero">
+      <div class="hero-top">
+        <p class="badge">LAN Security Dashboard</p>
+        <div class="user-box">
+          <a class="logout-link" href="/history">History</a>
+          <span>{{ username }} ({{ role }})</span>
+          <a class="logout-link" href="/logout">Chiqish</a>
+        </div>
+      </div>
+      <h1>Local Network Scanner Pro</h1>
+      <p class="subtitle">Real-time monitoring, risk scoring, inventory va admin boshqaruv</p>
+    </header>
+
+    <nav class="section-nav">
+      <button class="section-tab is-active" data-target="overview">Overview</button>
+      <button class="section-tab" data-target="inventory">Inventory</button>
+      <button class="section-tab" data-target="operations">Operations</button>
+      <button class="section-tab" data-target="live">Live</button>
+      {% if role == "admin" %}
+      <button class="section-tab" data-target="admin">Admin</button>
+      {% endif %}
+    </nav>
+
+    <section class="section-group" data-group="overview">
+    <section class="panel controls">
+      <div class="grid">
+        <div>
+          <label for="network">CIDR(lar)</label>
+          <input id="network" type="text" value="{{ default_network }}" placeholder="192.168.1.0/24, 192.168.0.0/24">
+        </div>
+        <div>
+          <label for="timeout">Timeout</label>
+          <input id="timeout" type="number" min="1" max="10" value="2">
+        </div>
+        <div>
+          <label for="retries">Retry</label>
+          <input id="retries" type="number" min="1" max="5" value="2">
+        </div>
+        <div>
+          <label for="search">Qidiruv</label>
+          <input id="search" type="text" placeholder="IP, MAC, alias, hostname, vendor">
+        </div>
+        <div>
+          <label for="typeFilter">Type filter</label>
+          <select id="typeFilter">
+            <option value="all">Barchasi</option>
+            <option value="router">Router</option>
+            <option value="phone">Phone</option>
+            <option value="computer">Computer</option>
+            <option value="iot">IoT</option>
+            <option value="printer">Printer</option>
+            <option value="tv/media">TV/Media</option>
+            <option value="camera">Camera</option>
+            <option value="unknown">Unknown</option>
+          </select>
+        </div>
+        <div>
+          <label for="sortBy">Sort</label>
+          <select id="sortBy">
+            <option value="risk">Risk</option>
+            <option value="ip">IP</option>
+            <option value="vendor">Vendor</option>
+            <option value="latency">Latency</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button id="scanBtn" class="btn-primary">Scan Now</button>
+        <label class="toggle">
+          <input id="portsEnabled" type="checkbox" checked>
+          <span>Port scan</span>
+        </label>
+        <label class="toggle">
+          <input id="autoRefresh" type="checkbox">
+          <span>Auto-refresh 15s</span>
+        </label>
+        <button id="exportCsvBtn" class="btn-ghost">CSV</button>
+        <button id="exportJsonBtn" class="btn-ghost">JSON</button>
+        <button id="reportHtmlBtn" class="btn-ghost">Report HTML</button>
+        <button id="reportPdfBtn" class="btn-ghost">Report PDF</button>
+      </div>
+      <p id="status">Tayyor</p>
+    </section>
+
+    <section id="alerts" class="alerts"></section>
+
+    <section class="stats">
+      <article class="stat-card"><p class="stat-title">Qurilmalar</p><p id="deviceCount" class="stat-value">0</p></article>
+      <article class="stat-card"><p class="stat-title">Gateway</p><p id="gatewayCount" class="stat-value">0</p></article>
+      <article class="stat-card"><p class="stat-title">New</p><p id="newCount" class="stat-value">0</p></article>
+      <article class="stat-card"><p class="stat-title">Lost</p><p id="lostCount" class="stat-value">0</p></article>
+      <article class="stat-card"><p class="stat-title">Duration</p><p id="duration" class="stat-value">0 ms</p></article>
+      <article class="stat-card"><p class="stat-title">Avg latency</p><p id="avgLatency" class="stat-value">-</p></article>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Trend (oxirgi 20 scan)</h2></div>
+      <div id="trendBars" class="trend-bars"></div>
+    </section>
+    </section>
+
+    <section class="section-group hidden-group" data-group="inventory">
+    <section class="panel">
+      <div class="panel-head"><h2>Inventory</h2></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+          <tr>
+            <th>#</th><th>IP</th><th>MAC</th><th>Alias</th><th>Hostname</th><th>Vendor</th><th>Type</th><th>OS</th><th>Ports</th><th>Latency</th><th>Risk</th><th>Policy</th><th>Actions</th>
+          </tr>
+          </thead>
+          <tbody id="resultBody"><tr><td colspan="13" class="empty">Hali scan bo'lmagan</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+    </section>
+
+    <section class="section-group hidden-group" data-group="operations">
+    <section class="panel">
+      <div class="panel-head"><h2>Scheduler</h2></div>
+      <div class="action-row">
+        <label class="toggle">
+          <input id="schedEnabled" type="checkbox" {% if scheduler_enabled == "1" %}checked{% endif %}>
+          <span>Auto scan</span>
+        </label>
+        <div class="inline-field">
+          <label for="schedInterval">Interval (sec)</label>
+          <input id="schedInterval" type="number" min="15" max="3600" value="{{ scheduler_interval }}">
+        </div>
+        <button id="saveSchedBtn" class="btn-ghost">Save</button>
+      </div>
+      <p class="subtitle">Scheduler CIDR maydonidagi qiymatlar bo'yicha ishlaydi.</p>
+    </section>
+    </section>
+
+    <section class="section-group hidden-group" data-group="live">
+    <section class="panel">
+      <div class="panel-head"><h2>Live Events (SSE)</h2></div>
+      <ul id="liveFeed" class="history-list"><li class="history-empty">Event kutilyapti...</li></ul>
+    </section>
+    </section>
+
+    {% if role == "admin" %}
+    <section class="section-group hidden-group" data-group="admin">
+    <section class="panel">
+      <div class="panel-head"><h2>Admin Tools</h2></div>
+      <div class="grid">
+        <div>
+          <label for="newUser">Yangi user</label>
+          <input id="newUser" type="text" placeholder="viewer1">
+        </div>
+        <div>
+          <label for="newPass">Parol</label>
+          <input id="newPass" type="text" placeholder="strong-pass">
+        </div>
+        <div>
+          <label for="newRole">Role</label>
+          <select id="newRole"><option value="viewer">viewer</option><option value="admin">admin</option></select>
+        </div>
+      </div>
+      <button id="createUserBtn" class="btn-ghost">User qo'shish</button>
+      <hr class="divider">
+      <div class="grid">
+        <div>
+          <label for="tokenName">API token nomi</label>
+          <input id="tokenName" type="text" placeholder="n8n-integration">
+        </div>
+        <div>
+          <label for="tokenRole">Token role</label>
+          <select id="tokenRole"><option value="viewer">viewer</option><option value="admin">admin</option></select>
+        </div>
+      </div>
+      <button id="createTokenBtn" class="btn-ghost">Token yaratish</button>
+      <p id="newTokenView" class="mono"></p>
+      <hr class="divider">
+      <h3>Router Control (OpenWrt SSH)</h3>
+      <div class="grid">
+        <div>
+          <label for="routerProvider">Provider</label>
+          <select id="routerProvider">
+            <option value="none">none</option>
+            <option value="openwrt_ssh">openwrt_ssh</option>
+          </select>
+        </div>
+        <div>
+          <label for="routerHost">Router host/IP</label>
+          <input id="routerHost" type="text" placeholder="192.168.1.1">
+        </div>
+        <div>
+          <label for="routerPort">SSH port</label>
+          <input id="routerPort" type="number" value="22">
+        </div>
+        <div>
+          <label for="routerUser">SSH user</label>
+          <input id="routerUser" type="text" value="root">
+        </div>
+        <div>
+          <label for="routerIface">LAN iface</label>
+          <input id="routerIface" type="text" value="br-lan">
+        </div>
+        <div>
+          <label for="routerSshKey">SSH key path (ixtiyoriy)</label>
+          <input id="routerSshKey" type="text" placeholder="/Users/.../.ssh/id_rsa">
+        </div>
+        <div>
+          <label for="routerWebhook">Alert webhook URL</label>
+          <input id="routerWebhook" type="text" placeholder="https://hooks.slack.com/...">
+        </div>
+      </div>
+      <div class="action-row">
+        <button id="saveRouterCfgBtn" class="btn-ghost">Router Config Save</button>
+        <button id="testWebhookBtn" class="btn-ghost">Webhook Test</button>
+      </div>
+      <p id="routerLimitsView" class="mono"></p>
+
+      <hr class="divider">
+      <h3>SMS Alerts (Twilio)</h3>
+      <div class="grid">
+        <div>
+          <label for="smsProvider">Provider</label>
+          <select id="smsProvider">
+            <option value="none">none</option>
+            <option value="twilio">twilio</option>
+          </select>
+        </div>
+        <div>
+          <label for="smsAdminTo">Admin phone (To)</label>
+          <input id="smsAdminTo" type="text" placeholder="+99890... yoki +1...">
+        </div>
+        <div>
+          <label for="twilioSid">Twilio SID</label>
+          <input id="twilioSid" type="text" placeholder="ACxxxxxxxx">
+        </div>
+        <div>
+          <label for="twilioToken">Twilio Token</label>
+          <input id="twilioToken" type="password" placeholder="auth token">
+        </div>
+        <div>
+          <label for="twilioFrom">Twilio From</label>
+          <input id="twilioFrom" type="text" placeholder="+1...">
+        </div>
+      </div>
+      <div class="action-row">
+        <button id="saveSmsCfgBtn" class="btn-ghost">SMS Config Save</button>
+        <button id="testSmsBtn" class="btn-ghost">SMS Test</button>
+      </div>
+      <div class="grid">
+        <div>
+          <label for="bindMac">MAC (bind)</label>
+          <input id="bindMac" type="text" placeholder="aa:bb:cc:dd:ee:ff">
+        </div>
+        <div>
+          <label for="bindPhone">Phone (To)</label>
+          <input id="bindPhone" type="text" placeholder="+998... yoki +1...">
+        </div>
+      </div>
+      <button id="bindPhoneBtn" class="btn-ghost">Bind/Unbind</button>
+
+      <hr class="divider">
+      <h3>Telegram Alerts</h3>
+      <div class="grid">
+        <div>
+          <label for="tgBotToken">Bot token</label>
+          <input id="tgBotToken" type="password" placeholder="123456:ABC...">
+        </div>
+        <div>
+          <label for="tgChatId">Chat ID</label>
+          <input id="tgChatId" type="text" placeholder="123456789 yoki -100...">
+        </div>
+      </div>
+      <div class="action-row">
+        <button id="saveTgBtn" class="btn-ghost">Telegram Save</button>
+        <button id="testTgBtn" class="btn-ghost">Telegram Test</button>
+        <button id="diagTgBtn" class="btn-ghost">Telegram Diagnose</button>
+      </div>
+    </section>
+    </section>
+    {% endif %}
+  </main>
+
+<script>
+const userRole = "{{ role }}";
+const scanBtn = document.getElementById("scanBtn");
+const networkInput = document.getElementById("network");
+const timeoutInput = document.getElementById("timeout");
+const retriesInput = document.getElementById("retries");
+const portsEnabledInput = document.getElementById("portsEnabled");
+const autoRefreshInput = document.getElementById("autoRefresh");
+const searchInput = document.getElementById("search");
+const typeFilter = document.getElementById("typeFilter");
+const sortBy = document.getElementById("sortBy");
+const statusText = document.getElementById("status");
+const resultBody = document.getElementById("resultBody");
+const alertsBox = document.getElementById("alerts");
+const liveFeed = document.getElementById("liveFeed");
+const trendBars = document.getElementById("trendBars");
+const deviceCount = document.getElementById("deviceCount");
+const gatewayCount = document.getElementById("gatewayCount");
+const newCount = document.getElementById("newCount");
+const lostCount = document.getElementById("lostCount");
+const durationText = document.getElementById("duration");
+const avgLatencyText = document.getElementById("avgLatency");
+const exportCsvBtn = document.getElementById("exportCsvBtn");
+const exportJsonBtn = document.getElementById("exportJsonBtn");
+const reportHtmlBtn = document.getElementById("reportHtmlBtn");
+const reportPdfBtn = document.getElementById("reportPdfBtn");
+const saveSchedBtn = document.getElementById("saveSchedBtn");
+const schedEnabled = document.getElementById("schedEnabled");
+const schedInterval = document.getElementById("schedInterval");
+const createUserBtn = document.getElementById("createUserBtn");
+const createTokenBtn = document.getElementById("createTokenBtn");
+const saveRouterCfgBtn = document.getElementById("saveRouterCfgBtn");
+const testWebhookBtn = document.getElementById("testWebhookBtn");
+const routerLimitsView = document.getElementById("routerLimitsView");
+const saveSmsCfgBtn = document.getElementById("saveSmsCfgBtn");
+const testSmsBtn = document.getElementById("testSmsBtn");
+const bindPhoneBtn = document.getElementById("bindPhoneBtn");
+const saveTgBtn = document.getElementById("saveTgBtn");
+const testTgBtn = document.getElementById("testTgBtn");
+const diagTgBtn = document.getElementById("diagTgBtn");
+const sectionTabs = document.querySelectorAll(".section-tab");
+const sectionGroups = document.querySelectorAll(".section-group");
+
+let latestDevices = [];
+let autoTimer = null;
+
+function setStatus(text, isError=false) {
+  statusText.textContent = text;
+  statusText.style.color = isError ? "#ff8d8d" : "#7cf3b0";
+}
+
+function escapeHtml(text) {
+  return String(text || "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll("\"", "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+async function apiFetch(url, options={}) {
+  const res = await fetch(url, options);
+  if (res.status === 401) {
+    window.location.href = "/login";
+    return null;
+  }
+  return res;
+}
+
+function filteredDevices(devices) {
+  const q = searchInput.value.trim().toLowerCase();
+  let items = devices.filter(d => {
+    if (typeFilter.value !== "all" && (d.device_type || "Unknown").toLowerCase() !== typeFilter.value) return false;
+    const t = [d.ip, d.mac, d.alias || "", d.hostname || "", d.vendor || "", d.device_type || ""].join(" ").toLowerCase();
+    return !q || t.includes(q);
+  });
+  if (sortBy.value === "risk") items.sort((a,b) => (b.risk_score||0)-(a.risk_score||0));
+  if (sortBy.value === "vendor") items.sort((a,b) => (a.vendor||"").localeCompare(b.vendor||""));
+  if (sortBy.value === "ip") items.sort((a,b) => a.ip.localeCompare(b.ip, undefined, {numeric:true}));
+  if (sortBy.value === "latency") items.sort((a,b) => (a.latency_ms||9999)-(b.latency_ms||9999));
+  return items;
+}
+
+function riskClass(levelOrScore) {
+  const v = String(levelOrScore || "").toUpperCase();
+  if (v === "HIGH" || Number(levelOrScore) >= 70) return "risk-high";
+  if (v === "MID" || Number(levelOrScore) >= 40) return "risk-mid";
+  return "risk-low";
+}
+
+function renderDevices(devices) {
+  const rows = filteredDevices(devices);
+  if (!rows.length) {
+    resultBody.innerHTML = `<tr><td colspan="13" class="empty">Natija topilmadi</td></tr>`;
+    return;
+  }
+  resultBody.innerHTML = rows.map((d,i)=>`
+    <tr>
+      <td>${i+1}</td>
+      <td>${escapeHtml(d.ip)}</td>
+      <td>${escapeHtml(d.mac)}</td>
+      <td>${escapeHtml(d.alias || "-")}</td>
+      <td>${escapeHtml(d.hostname || "-")}</td>
+      <td>${escapeHtml(d.vendor || "Unknown")}</td>
+      <td>${escapeHtml(d.device_type || "Unknown")}</td>
+      <td>${escapeHtml(d.os_guess || "Unknown")}</td>
+      <td>${(d.ports || []).join(", ") || "-"}</td>
+      <td>${d.latency_ms ?? "-"}</td>
+      <td><span class="pill ${riskClass(d.risk_level || d.risk_score || 0)}" title="${escapeHtml(d.risk_reason || '')}">${escapeHtml(d.risk_level || "LOW")}</span></td>
+      <td>${escapeHtml(d.status_label || "normal")}</td>
+      <td>
+        <button class="btn-inline" data-alias="${d.mac}">Alias</button>
+        <button class="btn-inline" data-allow="${d.mac}">Trust</button>
+        <button class="btn-inline" data-block="${d.mac}">Block</button>
+        <button class="btn-inline" data-kick="${d.mac}">Kick</button>
+        <button class="btn-inline" data-limitip="${d.ip}">Limit</button>
+        <button class="btn-inline" data-unlimitip="${d.ip}">Unlimit</button>
+      </td>
+    </tr>
+  `).join("");
+
+  document.querySelectorAll("[data-alias]").forEach(btn => btn.onclick = async () => {
+    const alias = prompt("Alias kiriting:", "");
+    if (alias === null) return;
+    const res = await apiFetch("/api/alias", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({mac: btn.dataset.alias, alias})
+    });
+    if (!res) return;
+    const data = await res.json();
+    if (data.ok) runScan();
+  });
+
+  document.querySelectorAll("[data-allow]").forEach(btn => btn.onclick = () => setPolicy(btn.dataset.allow, "allow"));
+  document.querySelectorAll("[data-block]").forEach(btn => btn.onclick = () => setPolicy(btn.dataset.block, "block"));
+  document.querySelectorAll("[data-kick]").forEach(btn => btn.onclick = () => routerDisconnect(btn.dataset.kick));
+  document.querySelectorAll("[data-limitip]").forEach(btn => btn.onclick = () => routerLimit(btn.dataset.limitip));
+  document.querySelectorAll("[data-unlimitip]").forEach(btn => btn.onclick = () => routerUnlimit(btn.dataset.unlimitip));
+}
+
+async function setPolicy(mac, policy) {
+  const note = prompt(`${policy.toUpperCase()} note (ixtiyoriy):`, "") || "";
+  const res = await apiFetch("/api/policy", {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({mac, policy, note})
+  });
+  if (!res) return;
+  const data = await res.json();
+  if (data.ok) {
+    setStatus(`${mac} => ${policy}`);
+    runScan();
+  } else {
+    setStatus(data.error || "Policy xato", true);
+  }
+}
+
+function updateStats(data) {
+  deviceCount.textContent = data.count ?? 0;
+  gatewayCount.textContent = data.gateway_count ?? 0;
+  newCount.textContent = (data.new_devices || []).length;
+  lostCount.textContent = (data.lost_devices || []).length;
+  durationText.textContent = `${data.duration_ms ?? 0} ms`;
+  avgLatencyText.textContent = data.avg_latency_ms != null ? `${data.avg_latency_ms} ms` : "-";
+}
+
+function renderAlerts(data) {
+  const news = data.new_devices || [];
+  const lost = data.lost_devices || [];
+  if (!news.length && !lost.length) {
+    alertsBox.innerHTML = "";
+    return;
+  }
+  alertsBox.innerHTML = `
+    ${news.length ? `<div class="alert alert-new"><strong>Yangi (${news.length}):</strong> ${news.map(x=>escapeHtml(x.ip)).join(", ")}</div>` : ""}
+    ${lost.length ? `<div class="alert alert-lost"><strong>Yo'qolgan (${lost.length}):</strong> ${lost.map(x=>escapeHtml(x.ip)).join(", ")}</div>` : ""}
+  `;
+}
+
+function renderTrends(points) {
+  if (!points.length) {
+    trendBars.innerHTML = `<p class="empty">Trend uchun scan yo'q</p>`;
+    return;
+  }
+  const maxCount = Math.max(...points.map(p => p.total_count), 1);
+  trendBars.innerHTML = points.map(p => {
+    const h = Math.max(8, Math.round((p.total_count / maxCount) * 92));
+    return `<div class="bar-wrap" title="${new Date(p.scanned_at * 1000).toLocaleTimeString()} | ${p.total_count}">
+      <div class="bar" style="height:${h}px"></div>
+      <small>${p.total_count}</small>
+    </div>`;
+  }).join("");
+}
+
+async function runScan() {
+  setStatus("Scan boshlandi...");
+  scanBtn.disabled = true;
+  try {
+    const payload = {
+      network: networkInput.value.trim(),
+      timeout: Number(timeoutInput.value || 2),
+      retries: Number(retriesInput.value || 2),
+      with_ports: portsEnabledInput.checked
+    };
+    const res = await apiFetch("/api/scan", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify(payload)
+    });
+    if (!res) return;
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || "Scan xato");
+    latestDevices = data.devices || [];
+    renderDevices(latestDevices);
+    updateStats(data);
+    renderAlerts(data);
+    setStatus(`${data.network} bo'yicha ${data.count} qurilma.`);
+    loadTrends();
+  } catch (e) {
+    setStatus(e.message || "Xatolik", true);
+  } finally {
+    scanBtn.disabled = false;
+  }
+}
+
+function setupAuto() {
+  if (autoTimer) clearInterval(autoTimer);
+  if (autoRefreshInput.checked) autoTimer = setInterval(runScan, 15000);
+}
+
+function downloadText(filename, text, mime) {
+  const blob = new Blob([text], {type: mime});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function exportCSV() {
+  if (!latestDevices.length) return;
+  const header = "ip,mac,alias,hostname,vendor,device_type,risk,status";
+  const rows = latestDevices.map(d => `${d.ip},${d.mac},${(d.alias||"").replaceAll(","," ")},${(d.hostname||"").replaceAll(","," ")},${d.vendor||""},${d.device_type||""},${d.risk_score||0},${d.status_label||"normal"}`);
+  downloadText(`inventory-${Date.now()}.csv`, [header, ...rows].join("\n"), "text/csv;charset=utf-8");
+}
+
+function exportJSON() {
+  if (!latestDevices.length) return;
+  downloadText(`inventory-${Date.now()}.json`, JSON.stringify(latestDevices, null, 2), "application/json");
+}
+
+async function openReport(format) {
+  const res = await apiFetch(`/api/report?format=${format}`);
+  if (!res) return;
+  if (!res.ok) {
+    const data = await res.json();
+    setStatus(data.error || "Report xato", true);
+    return;
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  window.open(url, "_blank");
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+async function loadInventory() {
+  const res = await apiFetch("/api/inventory");
+  if (!res) return;
+  const data = await res.json();
+  if (data.ok) {
+    latestDevices = data.devices || [];
+    renderDevices(latestDevices);
+  }
+}
+
+async function loadTrends() {
+  const res = await apiFetch("/api/trends");
+  if (!res) return;
+  const data = await res.json();
+  if (data.ok) renderTrends(data.points || []);
+}
+
+async function saveScheduler() {
+  const payload = {
+    enabled: !!schedEnabled.checked,
+    interval_sec: Number(schedInterval.value || 60),
+    networks: networkInput.value.trim()
+  };
+  const res = await apiFetch("/api/scheduler", {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify(payload)
+  });
+  if (!res) return;
+  const data = await res.json();
+  setStatus(data.ok ? "Scheduler saqlandi" : (data.error || "Scheduler xato"), !data.ok);
+}
+
+function connectStream() {
+  const es = new EventSource("/api/stream");
+  es.onmessage = (evt) => {
+    try {
+      const parsed = JSON.parse(evt.data);
+      if (parsed.event === "heartbeat") return;
+      const item = document.createElement("li");
+      item.innerHTML = `<span>${new Date().toLocaleTimeString()}</span><span>${escapeHtml(parsed.event)}</span><span>${escapeHtml(JSON.stringify(parsed.data).slice(0, 110))}</span>`;
+      liveFeed.prepend(item);
+      while (liveFeed.children.length > 25) liveFeed.removeChild(liveFeed.lastChild);
+      if (parsed.event === "scan_done") loadInventory();
+    } catch (_) {}
+  };
+}
+
+async function createUser() {
+  const username = document.getElementById("newUser").value.trim();
+  const password = document.getElementById("newPass").value.trim();
+  const role = document.getElementById("newRole").value;
+  if (!username || !password) return setStatus("User/pass kiriting", true);
+  const res = await apiFetch("/api/admin/user", {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({username, password, role})
+  });
+  if (!res) return;
+  const data = await res.json();
+  setStatus(data.ok ? "User yaratildi" : (data.error || "User create xato"), !data.ok);
+}
+
+async function createToken() {
+  const name = document.getElementById("tokenName").value.trim() || "integration";
+  const role = document.getElementById("tokenRole").value;
+  const res = await apiFetch("/api/admin/token", {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({name, role})
+  });
+  if (!res) return;
+  const data = await res.json();
+  if (data.ok) {
+    document.getElementById("newTokenView").textContent = `X-API-Token: ${data.token}`;
+    setStatus("Token yaratildi");
+  } else {
+    setStatus(data.error || "Token xato", true);
+  }
+}
+
+async function routerApi(path, body) {
+  const res = await apiFetch(path, {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify(body || {})
+  });
+  if (!res) return {ok:false, error:"unauthorized"};
+  return await res.json();
+}
+
+async function routerDisconnect(mac) {
+  const data = await routerApi("/api/router/disconnect", {mac});
+  setStatus(data.ok ? `${mac} uzildi` : (data.error || "Disconnect xato"), !data.ok);
+}
+
+async function routerReconnect(mac) {
+  const data = await routerApi("/api/router/reconnect", {mac});
+  setStatus(data.ok ? `${mac} qayta ulandi` : (data.error || "Reconnect xato"), !data.ok);
+}
+
+async function routerLimit(ip) {
+  const raw = prompt(`${ip} uchun limit (Mbps):`, "2");
+  if (raw === null) return;
+  const mbps = Number(raw);
+  if (!Number.isFinite(mbps) || mbps <= 0) return setStatus("Mbps noto'g'ri", true);
+  const data = await routerApi("/api/router/limit", {ip, mbps});
+  setStatus(data.ok ? `${ip} ${mbps}Mbps limitlandi` : (data.error || "Limit xato"), !data.ok);
+  if (data.ok) loadRouterLimits();
+}
+
+async function routerUnlimit(ip) {
+  const data = await routerApi("/api/router/unlimit", {ip});
+  setStatus(data.ok ? `${ip} limit olib tashlandi` : (data.error || "Unlimit xato"), !data.ok);
+  if (data.ok) loadRouterLimits();
+}
+
+async function loadRouterConfig() {
+  if (userRole !== "admin") return;
+  const res = await apiFetch("/api/router/config");
+  if (!res) return;
+  const data = await res.json();
+  if (!data.ok) return;
+  document.getElementById("routerProvider").value = data.config.provider || "none";
+  document.getElementById("routerHost").value = data.config.host || "";
+  document.getElementById("routerPort").value = data.config.port || "22";
+  document.getElementById("routerUser").value = data.config.user || "root";
+  document.getElementById("routerIface").value = data.config.iface || "br-lan";
+  document.getElementById("routerSshKey").value = data.config.ssh_key || "";
+  document.getElementById("routerWebhook").value = data.config.alert_webhook_url || "";
+}
+
+async function saveRouterConfig() {
+  const body = {
+    provider: document.getElementById("routerProvider").value,
+    host: document.getElementById("routerHost").value.trim(),
+    port: document.getElementById("routerPort").value.trim(),
+    user: document.getElementById("routerUser").value.trim(),
+    iface: document.getElementById("routerIface").value.trim(),
+    ssh_key: document.getElementById("routerSshKey").value.trim(),
+    alert_webhook_url: document.getElementById("routerWebhook").value.trim(),
+  };
+  const data = await routerApi("/api/router/config", body);
+  setStatus(data.ok ? "Router config saqlandi" : (data.error || "Router config xato"), !data.ok);
+}
+
+async function testWebhook() {
+  const data = await routerApi("/api/router/webhook-test", {message: "LAN Scanner test message"});
+  setStatus(data.ok ? "Webhook yuborildi" : (data.error || "Webhook xato"), !data.ok);
+}
+
+async function loadRouterLimits() {
+  const res = await apiFetch("/api/router/limits");
+  if (!res) return;
+  const data = await res.json();
+  if (!data.ok || !routerLimitsView) return;
+  if (!data.items.length) {
+    routerLimitsView.textContent = "Aktiv bandwidth limit yo'q";
+    return;
+  }
+  routerLimitsView.textContent = "Limits: " + data.items.map(x => `${x.ip}=${x.mbps}Mbps`).join(" | ");
+}
+
+async function loadSmsConfig() {
+  if (userRole !== "admin") return;
+  const res = await apiFetch("/api/sms/config");
+  if (!res) return;
+  const data = await res.json();
+  if (!data.ok) return;
+  document.getElementById("smsProvider").value = data.config.provider || "none";
+  document.getElementById("smsAdminTo").value = data.config.admin_to || "";
+  document.getElementById("twilioSid").value = data.config.twilio_account_sid || "";
+  document.getElementById("twilioToken").value = "";
+  document.getElementById("twilioFrom").value = data.config.twilio_from_number || "";
+}
+
+async function saveSmsConfig() {
+  const body = {
+    provider: document.getElementById("smsProvider").value,
+    admin_to: document.getElementById("smsAdminTo").value.trim(),
+    twilio_account_sid: document.getElementById("twilioSid").value.trim(),
+    twilio_auth_token: document.getElementById("twilioToken").value.trim(),
+    twilio_from_number: document.getElementById("twilioFrom").value.trim(),
+  };
+  const res = await apiFetch("/api/sms/config", {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify(body)
+  });
+  if (!res) return;
+  const data = await res.json();
+  setStatus(data.ok ? "SMS config saqlandi" : (data.error || "SMS config xato"), !data.ok);
+}
+
+async function testSms() {
+  const to = prompt("Qaysi raqamga test SMS yuborilsin? (bo'sh qoldirsangiz admin_to)", "") || "";
+  const res = await apiFetch("/api/sms/test", {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({to, body: "LAN Scanner test SMS"})
+  });
+  if (!res) return;
+  const data = await res.json();
+  setStatus(data.ok ? "SMS yuborildi" : (data.error || "SMS xato"), !data.ok);
+}
+
+async function bindPhone() {
+  const mac = document.getElementById("bindMac").value.trim().toLowerCase();
+  const phone = document.getElementById("bindPhone").value.trim();
+  const res = await apiFetch("/api/sms/bind", {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({mac, phone})
+  });
+  if (!res) return;
+  const data = await res.json();
+  setStatus(data.ok ? "Bind saqlandi" : (data.error || "Bind xato"), !data.ok);
+}
+
+async function loadTelegramConfig() {
+  if (userRole !== "admin") return;
+  const res = await apiFetch("/api/telegram/config");
+  if (!res) return;
+  const data = await res.json();
+  if (!data.ok) return;
+  document.getElementById("tgBotToken").value = "";
+  document.getElementById("tgChatId").value = data.config.chat_id || "";
+}
+
+async function saveTelegramConfig() {
+  const bot_token = document.getElementById("tgBotToken").value.trim();
+  const chat_id = document.getElementById("tgChatId").value.trim();
+  const res = await apiFetch("/api/telegram/config", {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({bot_token, chat_id})
+  });
+  if (!res) return;
+  const data = await res.json();
+  setStatus(data.ok ? "Telegram config saqlandi" : (data.error || "Telegram xato"), !data.ok);
+}
+
+async function testTelegram() {
+  const text = prompt("Telegramga yuboriladigan test matn:", "LAN Scanner test") || "LAN Scanner test";
+  const res = await apiFetch("/api/telegram/test", {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({text})
+  });
+  if (!res) return;
+  const data = await res.json();
+  setStatus(data.ok ? "Telegram yuborildi" : (data.error || "Telegram xato"), !data.ok);
+}
+
+async function diagnoseTelegram() {
+  const res = await apiFetch("/api/telegram/diagnose");
+  if (!res) return;
+  const data = await res.json();
+  if (!data.ok) return setStatus(data.error || "Diagnose xato", true);
+  const me = typeof data.getMe === "string" ? data.getMe : JSON.stringify(data.getMe);
+  const msg = `getMe_ok=${data.getMe_ok} send_ok=${data.sendMessage_ok} chat_id=${data.chat_id} ${data.sendMessage_error || ""} ${me}`;
+  alert(msg);
+}
+
+function activateSection(name) {
+  sectionTabs.forEach(tab => {
+    tab.classList.toggle("is-active", tab.dataset.target === name);
+  });
+  sectionGroups.forEach(group => {
+    group.classList.toggle("hidden-group", group.dataset.group !== name);
+  });
+  localStorage.setItem("activeSection", name);
+}
+
+sectionTabs.forEach(tab => {
+  tab.addEventListener("click", () => activateSection(tab.dataset.target));
+});
+
+scanBtn.addEventListener("click", runScan);
+autoRefreshInput.addEventListener("change", setupAuto);
+searchInput.addEventListener("input", () => renderDevices(latestDevices));
+typeFilter.addEventListener("change", () => renderDevices(latestDevices));
+sortBy.addEventListener("change", () => renderDevices(latestDevices));
+exportCsvBtn.addEventListener("click", exportCSV);
+exportJsonBtn.addEventListener("click", exportJSON);
+reportHtmlBtn.addEventListener("click", () => openReport("html"));
+reportPdfBtn.addEventListener("click", () => openReport("pdf"));
+saveSchedBtn.addEventListener("click", saveScheduler);
+if (createUserBtn) createUserBtn.addEventListener("click", createUser);
+if (createTokenBtn) createTokenBtn.addEventListener("click", createToken);
+if (saveRouterCfgBtn) saveRouterCfgBtn.addEventListener("click", saveRouterConfig);
+if (testWebhookBtn) testWebhookBtn.addEventListener("click", testWebhook);
+if (saveSmsCfgBtn) saveSmsCfgBtn.addEventListener("click", saveSmsConfig);
+if (testSmsBtn) testSmsBtn.addEventListener("click", testSms);
+if (bindPhoneBtn) bindPhoneBtn.addEventListener("click", bindPhone);
+if (saveTgBtn) saveTgBtn.addEventListener("click", saveTelegramConfig);
+if (testTgBtn) testTgBtn.addEventListener("click", testTelegram);
+if (diagTgBtn) diagTgBtn.addEventListener("click", diagnoseTelegram);
+
+loadInventory();
+loadTrends();
+loadRouterConfig();
+loadRouterLimits();
+loadSmsConfig();
+loadTelegramConfig();
+connectStream();
+
+const savedSection = localStorage.getItem("activeSection");
+if (savedSection) {
+  const exists = [...sectionTabs].some(t => t.dataset.target === savedSection);
+  if (exists) activateSection(savedSection);
+}
+</script>
+</body>
+</html>

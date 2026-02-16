@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Login</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="bg-blobs" aria-hidden="true">
+    <span class="blob blob-a"></span>
+    <span class="blob blob-b"></span>
+  </div>
+
+  <main class="auth-wrap">
+    <section class="auth-card">
+      <p class="badge">Protected Admin Panel</p>
+      <h1>Login</h1>
+      <p class="subtitle">Dashboardga kirish uchun admin ma'lumotlarini kiriting</p>
+
+      {% if error %}
+      <p class="auth-error">{{ error }}</p>
+      {% endif %}
+
+      <form method="post" action="/login" class="auth-form">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" placeholder="admin" required>
+
+        <label for="password">Parol</label>
+        <input id="password" name="password" type="password" placeholder="••••••••" required>
+
+        <button class="btn-primary" type="submit">Kirish</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

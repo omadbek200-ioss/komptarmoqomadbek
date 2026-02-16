@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scan History</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="bg-blobs" aria-hidden="true">
+    <span class="blob blob-a"></span>
+    <span class="blob blob-b"></span>
+  </div>
+
+  <main class="container">
+    <header class="hero">
+      <div class="hero-top">
+        <p class="badge">Scan History</p>
+        <div class="user-box">
+          <a class="logout-link" href="/">Dashboard</a>
+          <span>{{ username }} ({{ role }})</span>
+          <a class="logout-link" href="/logout">Chiqish</a>
+        </div>
+      </div>
+      <h1>History & Audit</h1>
+      <p class="subtitle">Oxirgi scanlar va audit loglar alohida bo'limda</p>
+    </header>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Scan History (20)</h2></div>
+      <ul id="historyList" class="history-list"><li class="history-empty">Yuklanmoqda...</li></ul>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Audit Log (100)</h2></div>
+      <ul id="auditList" class="history-list"><li class="history-empty">Yuklanmoqda...</li></ul>
+    </section>
+  </main>
+
+  <script>
+    const historyList = document.getElementById("historyList");
+    const auditList = document.getElementById("auditList");
+
+    async function apiFetch(url) {
+      const res = await fetch(url);
+      if (res.status === 401) {
+        window.location.href = "/login";
+        return null;
+      }
+      return res;
+    }
+
+    function esc(v) {
+      return String(v || "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+    }
+
+    function renderHistory(items) {
+      if (!items.length) {
+        historyList.innerHTML = '<li class="history-empty">Tarix bo\'sh</li>';
+        return;
+      }
+      historyList.innerHTML = items.map(x => `
+        <li>
+          <span>${new Date(x.scanned_at * 1000).toLocaleString()}</span>
+          <span>${esc(x.networks)}</span>
+          <span>${x.total_count} dev</span>
+          <span class="plus">+${x.new_count}</span>
+          <span class="minus">-${x.lost_count}</span>
+          <span>${x.avg_latency_ms ?? "-"} ms</span>
+        </li>
+      `).join("");
+    }
+
+    function renderAudit(items) {
+      if (!items.length) {
+        auditList.innerHTML = '<li class="history-empty">Audit bo\'sh</li>';
+        return;
+      }
+      auditList.innerHTML = items.map(x => `
+        <li>
+          <span>${new Date(x.created_at * 1000).toLocaleString()}</span>
+          <span>${esc(x.actor)}</span>
+          <span>${esc(x.action)}</span>
+          <span>${esc(x.details || "-")}</span>
+          <span></span>
+          <span></span>
+        </li>
+      `).join("");
+    }
+
+    async function loadAll() {
+      const h = await apiFetch("/api/history");
+      if (h) {
+        const data = await h.json();
+        if (data.ok) renderHistory(data.history || []);
+      }
+      const a = await apiFetch("/api/audit");
+      if (a) {
+        const data = await a.json();
+        if (data.ok) renderAudit(data.items || []);
+      }
+    }
+
+    loadAll();
+  </script>
+</body>
+</html>

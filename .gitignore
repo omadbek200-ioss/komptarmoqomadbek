@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.pyc
+
+# Runtime / local data
+data/
+scanner.local.db
+.cache/
+.scapy-cache/
+
+# OS/editor
+.DS_Store
+.idea/
+.vscode/
+
+# Secrets / env
+.env
+.env.*
